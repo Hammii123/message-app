@@ -1,0 +1,29 @@
+
+# Environment variables
+.env
+.env.*
+
+# Allow example environment file
+!.env.example
+
+# Go build files
+*.exe
+*.test
+*.out
+
+# Logs
+*.log
+
+# Uploaded files
+Backend/uploads/*
+!Backend/uploads/.gitkeep
+
+# Frontend dependencies
+Frontend/node_modules/
+Frontend/.next/
+Frontend/out/
+
+# IDE files
+.vscode/
+.idea/
+dine
