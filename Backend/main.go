@@ -6,13 +6,21 @@ import (
 	"log"
 	"net/http"
 
+	"github.com/joho/godotenv"
+
 	"chat-app/config"
 )
 
 func main() {
 
+	// Load environment variables
+	err := godotenv.Load("../.env")
+	if err != nil {
+		log.Fatal("Error loading .env file: ", err)
+	}
+
 	// Connect to MongoDB
-	err := config.ConnectMongoDB()
+	err = config.ConnectMongoDB()
 	if err != nil {
 		log.Fatal(err)
 	}

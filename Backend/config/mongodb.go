@@ -7,7 +7,6 @@ import (
 	"os"
 	"time"
 
-	"github.com/joho/godotenv"
 	"go.mongodb.org/mongo-driver/v2/mongo"
 	"go.mongodb.org/mongo-driver/v2/mongo/options"
 )
@@ -16,10 +15,7 @@ var MongoClient *mongo.Client
 
 func ConnectMongoDB() error {
 
-	err := godotenv.Load("../.env")
-	if err != nil {
-		return fmt.Errorf("error loading .env file: %w", err)
-	}
+	
 
 	ctx, cancel := context.WithTimeout(
 		context.Background(),
