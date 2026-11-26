@@ -7,7 +7,7 @@ import (
 	"net/http"
 
 	"github.com/joho/godotenv"
-
+    "chat-app/database"
 	"chat-app/config"
 )
 
@@ -21,6 +21,12 @@ func main() {
 
 	// Connect to MongoDB
 	err = config.ConnectMongoDB()
+	if err != nil {
+		log.Fatal(err)
+	}
+
+	// Initialize MongoDB database
+	err = database.InitDatabase()
 	if err != nil {
 		log.Fatal(err)
 	}
