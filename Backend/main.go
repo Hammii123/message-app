@@ -1,4 +1,3 @@
-
 package main
 
 import (
@@ -7,8 +6,10 @@ import (
 	"net/http"
 
 	"github.com/joho/godotenv"
-    "chat-app/database"
+
 	"chat-app/config"
+	"chat-app/database"
+	"chat-app/routes"
 )
 
 func main() {
@@ -36,6 +37,9 @@ func main() {
 	if err != nil {
 		log.Fatal(err)
 	}
+
+	// Register authentication routes
+	routes.AuthRoutes()
 
 	// Home route
 	http.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {

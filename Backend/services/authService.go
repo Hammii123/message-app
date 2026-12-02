@@ -86,32 +86,26 @@ func ValidatePassword(password string) error {
 // User registration
 func RegisterUser(ctx context.Context, name, email, password string) (*models.User, error) {
 
-	// Normalize name and email
 	name = strings.TrimSpace(name)
 	email = strings.ToLower(strings.TrimSpace(email))
 
-	// Validate name
 	if err := ValidateName(name); err != nil {
 		return nil, err
 	}
 
-	// Validate email
 	if err := ValidateEmail(email); err != nil {
 		return nil, err
 	}
 
-	// Validate password
 	if err := ValidatePassword(password); err != nil {
 		return nil, err
 	}
 
-	// Hash password
 	hashedPassword, err := utils.HashPassword(password)
 	if err != nil {
 		return nil, fmt.Errorf("failed to secure password")
 	}
 
-	// Create new user
 	now := time.Now().UTC()
 
 	user := models.User{
@@ -124,7 +118,6 @@ func RegisterUser(ctx context.Context, name, email, password string) (*models.Us
 		UpdatedAt:      now,
 	}
 
-	// Save user in MongoDB
 	_, err = database.UsersCollection.InsertOne(ctx, user)
 
 	if err != nil {
@@ -135,5 +128,43 @@ func RegisterUser(ctx context.Context, name, email, password string) (*models.Us
 		return nil, fmt.Errorf("failed to register user")
 	}
 
+	return &user, nil
+}
+
+// User login
+func LoginUser(ctx context.Context, email, password string) (*models.User, error) {
+
+	// Normalize email
+	email = strings.ToLower(strings.TrimSpace(email))
+
+	// Validate email
+	if err := ValidateEmail(email); err != nil {
+		return nil, err
+	}
+
+	// Find user in MongoDB
+	var user models.User
+
+	err := database.UsersCollection.FindOne(
+		ctx,
+		bson.M{"email": email},
+	).Decode(&user)
+
+	if err != nil {
+		if err == mongo.ErrNoDocuments {
+			return nil, fmt.Errorf("invalid email or password")
+		}
+
+		return nil, fmt.Errorf("failed to find user")
+	}
+
+	// Verify password
+	err = utils.CheckPassword(password, user.Password)
+
+	if err != nil {
+		return nil, fmt.Errorf("invalid email or password")
+	}
+
+	// Login successful
 	return &user, nil
 }
