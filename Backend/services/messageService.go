@@ -80,8 +80,6 @@ func GetOrCreatePrivateConversation(
 
 	return &conversation, nil
 }
-
-// Save a message in MongoDB.
 func SaveMessage(
 	ctx context.Context,
 	conversationID string,
@@ -100,7 +98,6 @@ func SaveMessage(
 		return nil, fmt.Errorf("invalid sender ID")
 	}
 
-	// Verify that the conversation exists and sender is a participant.
 	var conversation models.Conversation
 
 	err = database.ConversationsCollection.FindOne(
@@ -115,7 +112,6 @@ func SaveMessage(
 		if err == mongo.ErrNoDocuments {
 			return nil, fmt.Errorf("conversation not found or access denied")
 		}
-
 		return nil, fmt.Errorf("failed to verify conversation")
 	}
 
@@ -139,16 +135,31 @@ func SaveMessage(
 		UpdatedAt:      now,
 	}
 
-	_, err = database.MessagesCollection.InsertOne(
-		ctx,
-		message,
-	)
-
+	// Save message
+	_, err = database.MessagesCollection.InsertOne(ctx, message)
 	if err != nil {
 		return nil, fmt.Errorf("failed to save message")
 	}
 
-	// Update conversation's last activity time.
+	// Create sent status
+	messageStatus := models.MessageStatus{
+		ID:        bson.NewObjectID(),
+		MessageID: message.ID,
+		UserID:    senderObjectID,
+		Status:    "sent",
+		UpdatedAt: now,
+	}
+
+	_, err = database.MessageStatusCollection.InsertOne(
+		ctx,
+		messageStatus,
+	)
+
+	if err != nil {
+		return nil, fmt.Errorf("message saved but status creation failed")
+	}
+
+	// Update conversation activity
 	_, err = database.ConversationsCollection.UpdateOne(
 		ctx,
 		bson.M{"_id": conversationObjectID},

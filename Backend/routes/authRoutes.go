@@ -12,32 +12,76 @@ import (
 var chatHub = chatws.NewHub()
 
 func AuthRoutes() {
-
-	// Start WebSocket Hub
 	go chatHub.Run()
 
-	// Authentication routes
+	// Authentication
 	http.HandleFunc("/api/auth/register", controllers.Register)
 	http.HandleFunc("/api/auth/login", controllers.Login)
 
-	// Protected profile route
 	http.Handle(
 		"/api/auth/me",
-		middleware.AuthMiddleware(
-			http.HandlerFunc(controllers.Me),
-		),
+		middleware.AuthMiddleware(http.HandlerFunc(controllers.Me)),
 	)
 
-	// Protected WebSocket route
+	// User Management
+	http.Handle(
+		"/api/users/me",
+		middleware.AuthMiddleware(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			switch r.Method {
+			case http.MethodGet:
+				controllers.GetUser(w, r)
+			case http.MethodPut:
+				controllers.ReplaceUser(w, r)
+			case http.MethodPatch:
+				controllers.UpdateUser(w, r)
+			case http.MethodDelete:
+				controllers.DeleteUser(w, r)
+			default:
+				w.WriteHeader(http.StatusMethodNotAllowed)
+			}
+		})),
+	)
+
+	http.Handle(
+		"/api/users",
+		middleware.AuthMiddleware(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			if r.Method == http.MethodGet {
+				controllers.GetAllUsers(w, r)
+				return
+			}
+			w.WriteHeader(http.StatusMethodNotAllowed)
+		})),
+	)
+
+	// Message History
+	http.Handle(
+		"/api/conversations",
+		middleware.AuthMiddleware(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			if r.Method == http.MethodGet {
+				controllers.GetMyConversations(w, r)
+				return
+			}
+			w.WriteHeader(http.StatusMethodNotAllowed)
+		})),
+	)
+
+	http.Handle(
+		"/api/messages",
+		middleware.AuthMiddleware(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			if r.Method == http.MethodGet {
+				controllers.GetConversationMessages(w, r)
+				return
+			}
+			w.WriteHeader(http.StatusMethodNotAllowed)
+		})),
+	)
+
+	// WebSocket
 	http.Handle(
 		"/api/ws",
-		middleware.AuthMiddleware(
-			http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-
-				userID := middleware.GetUserID(r)
-
-				chatws.ServeWs(chatHub, userID, w, r)
-			}),
-		),
+		middleware.AuthMiddleware(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			userID := middleware.GetUserID(r)
+			chatws.ServeWs(chatHub, userID, w, r)
+		})),
 	)
 }
