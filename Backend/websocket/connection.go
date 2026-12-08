@@ -1,4 +1,3 @@
-
 package websocket
 
 import (
@@ -29,8 +28,11 @@ const (
 )
 
 type IncomingMessage struct {
-	ReceiverID string `json:"receiverId"`
-	Content    string `json:"content"`
+	Type           string `json:"type"`
+	ReceiverID     string `json:"receiverId"`
+	Content        string `json:"content"`
+	MessageID      string `json:"messageId"`
+	ConversationID string `json:"conversationId"`
 }
 
 func ServeWs(hub *Hub, userID string, w http.ResponseWriter, r *http.Request) {
@@ -74,6 +76,178 @@ func (client *Client) ReadPump(hub *Hub) {
 		var incoming IncomingMessage
 
 		if err := json.Unmarshal(data, &incoming); err != nil {
+			continue
+		}
+
+		// Handle typing indicator
+		if incoming.Type == "typing" {
+
+			
+			// Check that the user belongs to this conversation
+			ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+
+			conversation, err := services.GetConversation(ctx, incoming.ConversationID, client.UserID)
+			cancel()
+
+			if err != nil {
+				log.Println("Conversation not found:", err)
+				continue
+			}
+
+			// Send typing notification to the other participant(s)
+			typingMessage, err := json.Marshal(map[string]string{
+				"type":           "typing",
+				"userId":         client.UserID,
+				"conversationId": incoming.ConversationID,
+			})
+
+			if err != nil {
+				log.Println("Typing message error:", err)
+				continue
+			}
+
+			for _, participantID := range conversation.Participants {
+				if participantID.Hex() != client.UserID {
+					hub.SendToUser(participantID.Hex(), typingMessage)
+				}
+			}
+
+			continue
+		}
+
+// Handle typing indicator
+if incoming.Type == "typing" {
+
+    // Check conversation and user access
+    ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+
+    conversation, err := services.GetConversation(
+        ctx,
+        incoming.ConversationID,
+        client.UserID,
+    )
+
+    cancel()
+
+    if err != nil {
+        log.Println("Typing error:", err)
+        continue
+    }
+
+    // Prepare typing notification
+    typingMessage, _ := json.Marshal(map[string]string{
+        "type":           "typing",
+        "userId":         client.UserID,
+        "conversationId": incoming.ConversationID,
+    })
+
+    // Notify other participants, not the sender
+    for _, participantID := range conversation.Participants {
+        if participantID.Hex() != client.UserID {
+            hub.SendToUser(participantID.Hex(), typingMessage)
+        }
+    }
+
+    continue
+}
+
+		if incoming.Type == "messages_read" {
+
+			ctx, cancel := context.WithTimeout(
+				context.Background(),
+				10*time.Second,
+			)
+
+			senderIDs, err := services.MarkMessagesAsRead(
+				ctx,
+				incoming.ConversationID,
+				client.UserID,
+			)
+
+			cancel()
+
+			if err != nil {
+				log.Println("Read receipt error:", err)
+				continue
+			}
+
+			log.Println("Messages marked as read")
+			log.Println("Conversation ID:", incoming.ConversationID)
+			log.Println("Reader ID:", client.UserID)
+
+			// Send confirmation to the user who read the messages.
+			confirmation, err := json.Marshal(map[string]string{
+				"type":           "messages_read",
+				"conversationId": incoming.ConversationID,
+				"status":         "read",
+			})
+
+			if err != nil {
+				log.Println("Read confirmation encoding error:", err)
+				continue
+			}
+			// Send confirmation to the user who read the messages.
+			hub.SendToUser(client.UserID, confirmation)
+
+			// Notify original senders.
+			for _, senderID := range senderIDs {
+				hub.SendToUser(senderID, confirmation)
+			}
+
+			continue
+		}
+
+		if incoming.Type == "message_delivered" {
+			ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+
+			err := services.MarkMessageDelivered(
+				ctx,
+				incoming.MessageID,
+				client.UserID,
+			)
+
+			if err != nil {
+				log.Println("Delivery acknowledgement error:", err)
+				cancel()
+				continue
+			}
+
+			senderID, err := services.GetMessageSenderID(
+				ctx,
+				incoming.MessageID,
+			)
+
+			cancel()
+
+			if err != nil {
+				log.Println("Sender lookup error:", err)
+				continue
+			}
+
+			log.Println("Delivery acknowledgement received")
+			log.Println("Message ID:", incoming.MessageID)
+			log.Println("Recipient ID:", client.UserID)
+
+			notification, err := json.Marshal(map[string]string{
+				"type":      "message_delivered",
+				"messageId": incoming.MessageID,
+				"status":    "delivered",
+			})
+
+			if err != nil {
+				log.Println("Notification encoding error:", err)
+			} else {
+
+				// Send notification to original sender (User 1)
+				senderSent := hub.SendToUser(senderID, notification)
+
+				// Send confirmation to recipient (User 2)
+				recipientSent := hub.SendToUser(client.UserID, notification)
+
+				log.Println("Notification sent to sender:", senderSent)
+				log.Println("Confirmation sent to recipient:", recipientSent)
+			}
+
 			continue
 		}
 
