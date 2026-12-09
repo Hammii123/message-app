@@ -33,6 +33,8 @@ type IncomingMessage struct {
 	Content        string `json:"content"`
 	MessageID      string `json:"messageId"`
 	ConversationID string `json:"conversationId"`
+	MessageType    string `json:"messageType"` // text or file
+	FileName string `json:"fileName"`
 }
 
 func ServeWs(hub *Hub, userID string, w http.ResponseWriter, r *http.Request) {
@@ -82,7 +84,6 @@ func (client *Client) ReadPump(hub *Hub) {
 		// Handle typing indicator
 		if incoming.Type == "typing" {
 
-			
 			// Check that the user belongs to this conversation
 			ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 
@@ -115,41 +116,41 @@ func (client *Client) ReadPump(hub *Hub) {
 			continue
 		}
 
-// Handle typing indicator
-if incoming.Type == "typing" {
+		// Handle typing indicator
+		if incoming.Type == "typing" {
 
-    // Check conversation and user access
-    ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+			// Check conversation and user access
+			ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 
-    conversation, err := services.GetConversation(
-        ctx,
-        incoming.ConversationID,
-        client.UserID,
-    )
+			conversation, err := services.GetConversation(
+				ctx,
+				incoming.ConversationID,
+				client.UserID,
+			)
 
-    cancel()
+			cancel()
 
-    if err != nil {
-        log.Println("Typing error:", err)
-        continue
-    }
+			if err != nil {
+				log.Println("Typing error:", err)
+				continue
+			}
 
-    // Prepare typing notification
-    typingMessage, _ := json.Marshal(map[string]string{
-        "type":           "typing",
-        "userId":         client.UserID,
-        "conversationId": incoming.ConversationID,
-    })
+			// Prepare typing notification
+			typingMessage, _ := json.Marshal(map[string]string{
+				"type":           "typing",
+				"userId":         client.UserID,
+				"conversationId": incoming.ConversationID,
+			})
 
-    // Notify other participants, not the sender
-    for _, participantID := range conversation.Participants {
-        if participantID.Hex() != client.UserID {
-            hub.SendToUser(participantID.Hex(), typingMessage)
-        }
-    }
+			// Notify other participants, not the sender
+			for _, participantID := range conversation.Participants {
+				if participantID.Hex() != client.UserID {
+					hub.SendToUser(participantID.Hex(), typingMessage)
+				}
+			}
 
-    continue
-}
+			continue
+		}
 
 		if incoming.Type == "messages_read" {
 
@@ -255,6 +256,18 @@ if incoming.Type == "typing" {
 			continue
 		}
 
+		// Default to text messages.
+		messageType := incoming.MessageType
+
+		if messageType == "" {
+			messageType = "text"
+		}
+
+		// Allow only text and file messages.
+		if messageType != "text" && messageType != "file" {
+			continue
+		}
+
 		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 
 		// Find or create private conversation.
@@ -272,12 +285,13 @@ if incoming.Type == "typing" {
 
 		// Save message in MongoDB.
 		message, err := services.SaveMessage(
-			ctx,
-			conversation.ID.Hex(),
-			client.UserID,
-			incoming.Content,
-			"text",
-		)
+    ctx,
+    conversation.ID.Hex(),
+    client.UserID,
+    incoming.Content,
+    messageType,
+    incoming.FileName,
+)
 
 		cancel()
 

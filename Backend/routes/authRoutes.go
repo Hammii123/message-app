@@ -81,6 +81,12 @@ func AuthRoutes() {
     middleware.AuthMiddleware(http.HandlerFunc(controllers.UploadFile)),
 )
 
+
+	// File Download
+http.Handle(
+    "/api/files/",
+    middleware.AuthMiddleware(http.HandlerFunc(controllers.DownloadFile)),
+)
 	// WebSocket
 	http.Handle(
 		"/api/ws",

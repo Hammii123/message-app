@@ -176,6 +176,7 @@ func UploadFile(w http.ResponseWriter, r *http.Request) {
 	json.NewEncoder(w).Encode(map[string]interface{}{
 		"message":  "File uploaded successfully",
 		"fileName": filepath.Base(header.Filename),
+		"storedFileName": uniqueName,
 		"filePath": filePath,
 		"size":     header.Size,
 	})

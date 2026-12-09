@@ -128,6 +128,7 @@ func SaveMessage(
 	senderID string,
 	content string,
 	messageType string,
+	fileName string,
 ) (*models.Message, error) {
 
 	conversationObjectID, err := bson.ObjectIDFromHex(conversationID)
@@ -172,8 +173,8 @@ func SaveMessage(
 		ConversationID: conversationObjectID,
 		SenderID:       senderObjectID,
 		Content:        content,
-		MessageType:    messageType,
-		CreatedAt:      now,
+FileName:       fileName,
+MessageType:    messageType,
 		UpdatedAt:      now,
 	}
 
